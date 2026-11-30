@@ -4,7 +4,8 @@ param(
     [double]$interval = 0.5,
     [double]$submitDelay = 0.8,
     [string]$sn = '',
-    [string]$model = ''
+    [string]$model = '',
+    [string]$couponMatch = 'Gemini|Google[_\s-]*AI[_\s-]*(Pro|Plus)'
 )
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -56,6 +57,50 @@ function Invoke-El($el) {
     $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
 
+function Find-All-ByControlType($win, $controlType) {
+    $result = @()
+    if (-not $win) { return $result }
+    $cond = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::ControlTypeProperty, $controlType)
+    $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    for ($i = 0; $i -lt $all.Count; $i++) {
+        $result += $all.Item($i)
+    }
+    return $result
+}
+
+function Find-TargetCouponItem($win, [string]$pattern) {
+    $items = Find-All-ByControlType $win ([System.Windows.Automation.ControlType]::ListItem)
+    foreach ($it in $items) {
+        $n = $it.Current.Name
+        if (-not $n) { continue }
+        if ($n -match $pattern -and $n -notmatch 'Premium Care|APCHOLIDAYS|WEP') {
+            return $it
+        }
+    }
+    return $null
+}
+
+function Get-CouponListNames($win) {
+    $names = @()
+    $items = Find-All-ByControlType $win ([System.Windows.Automation.ControlType]::ListItem)
+    foreach ($it in $items) {
+        $n = $it.Current.Name
+        if ($n) { $names += $n }
+    }
+    return ,$names
+}
+
+function Select-El($el) {
+    if (-not $el) { return $false }
+    try {
+        $sel = $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+        $sel.Select()
+        return $true
+    } catch {}
+    try { Invoke-El $el; return $true } catch { return $false }
+}
+
 function Get-VisibleNames($win) {
     $names = @()
     if (-not $win) { return $names }
@@ -98,9 +143,9 @@ try {
             $win = Get-MyAsusWindow
         }
 
-        $redeem = Find-ById $win 'RedeemItemButton'
-        if (-not $redeem) {
-            Write-Log 'coupon button missing, navigating to User Center -> coupons'
+        $target = Find-TargetCouponItem $win $couponMatch
+        if (-not $target) {
+            Write-Log 'target coupon missing, navigating to User Center -> coupons'
             $uc = Find-ByName $win 'User Center'
             if ($uc) { try { Invoke-El $uc } catch {} }
             Start-Sleep -Milliseconds 600
@@ -109,15 +154,39 @@ try {
             if ($coupon) { try { Invoke-El $coupon } catch {} }
             Start-Sleep -Milliseconds 1800
             $win = Get-MyAsusWindow
-            $redeem = Find-ById $win 'RedeemItemButton'
+            $target = Find-TargetCouponItem $win $couponMatch
         }
-        if (-not $redeem) {
-            Write-Log "attempt ${attempt}: no RedeemItemButton; wait"
+        if (-not $target) {
+            $visible = Get-CouponListNames $win
+            Write-Log ("attempt {0}: target coupon not found (match={1}); visible=[{2}]" -f $attempt, $couponMatch, ($visible -join ' | '))
             Start-Sleep -Milliseconds $sleepMs
             continue
         }
 
-        Write-Log "attempt ${attempt}: click Redeem NOW"
+        try {
+            if (-not (Select-El $target)) { throw 'selection pattern rejected' }
+            Write-Log "attempt ${attempt}: selected coupon $($target.Current.Name)"
+        } catch {
+            Write-Log "attempt ${attempt}: coupon select failed: $($_.Exception.Message)"
+            Start-Sleep -Milliseconds $sleepMs
+            continue
+        }
+        Start-Sleep -Milliseconds 600
+        $win = Get-MyAsusWindow
+        $redeem = Find-ById $win 'RedeemItemButton'
+        if (-not $redeem) {
+            Write-Log "attempt ${attempt}: detail redeem button missing; wait"
+            Start-Sleep -Milliseconds $sleepMs
+            continue
+        }
+        $redeemName = $redeem.Current.Name
+        if ($redeemName -notmatch 'Redeem') {
+            Write-Log "attempt ${attempt}: detail button is '$redeemName', not Redeem NOW; wait"
+            Start-Sleep -Milliseconds $sleepMs
+            continue
+        }
+
+        Write-Log "attempt ${attempt}: click $redeemName"
         try { Invoke-El $redeem } catch {
             Write-Log "attempt ${attempt}: redeem click failed: $($_.Exception.Message)"
             Start-Sleep -Milliseconds $sleepMs
