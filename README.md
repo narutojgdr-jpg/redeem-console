@@ -1,96 +1,96 @@
 # Redeem Console
 
-本地 Windows 控制台：查询设备券类型、切换注入的 SN/机型、执行兑换 worker，并在成功后抓取 Google 激活链接。
+Console local Windows: consulta tipo de cupom do dispositivo, troca SN/modelo injetado, executa worker de resgate, e captura link de ativacao Google apos sucesso.
 
-> **仅供本地研究/学习。** SN 伪装、优惠券自动化可能违反 ASUS/Google 条款及当地法律。
-> 请只在**你本人拥有**的设备上、遵守相关条款的前提下使用；不要公开或分享 SN、CN、账号、激活链接、日志或密钥。
-> 本项目与 ASUS/Google 无任何关联。
+> **Apenas para pesquisa/estudo local.** Spoofing de SN e automacao de cupons podem violar termos da ASUS/Google e leis locais.
+> Use apenas em dispositivos **que voce possui**, respeitando os termos aplicaveis; nao publique ou compartilhe SN, CN, contas, links de ativacao, logs ou chaves.
+> Este projeto nao tem qualquer afiliacao com ASUS/Google.
 
-## 用途
+## Uso
 
-本项目用于在**你本人拥有的设备**上，使用该设备的 `SN / 型号 / CN` 查询券类型，并在官方兑换流程中抓取激活链接；不会自动激活订阅。
+Este projeto serve para, em **dispositivos que voce possui**, usar o `SN / modelo / CN` do dispositivo para consultar tipo de cupom e capturar link de ativacao no fluxo oficial de resgate; nao ativa assinatura automaticamente.
 
-请勿用于冒用他人设备、批量刷券、绕过服务条款或任何违法用途。
+Nao use para impersonar dispositivos de terceiros, farm de cupons, burlar termos de servico ou qualquer uso ilegal.
 
-## 组成
+## Componentes
 
-| 文件 | 作用 |
+| Arquivo | Funcao |
 |---|---|
-| `myasus_dashboard.py` | 本地控制台（`127.0.0.1:8765`）：状态、Probe、切号、开始/暂停兑换、日志、最近链接 |
-| `myasus_daemon.py` | 注入守护器：单实例、开机自启、监控/重启注入引擎 |
-| `auto_inject.py` | 注入引擎：定位 `UserCenterPluginModel`，写入 `CurrentDeviceSN/Model` |
-| `redeem_loop.ps1` | UI 自动化 worker：点 Redeem、填 CN、提交；成功后抓剪贴板、保存链接、停止 |
-| `common_validate_probe.py` | 可选 Probe：直接请求 `CommonValidate`，返回 Plus/Pro |
-| `watch_all_models.py` | 可选多实例看守器：App 新建 `UserCenterPluginModel` 时保持所有实例 |
-| `KV_EXTRACT.md` / `kv_extract.example.json` | 可选 Probe 配置说明与脱敏模板；真实 `kv_extract.json` 不入库 |
+| `myasus_dashboard.py` | Console local (`127.0.0.1:8765`): status, Probe, troca de conta, iniciar/pausar resgate, logs, links recentes |
+| `myasus_daemon.py` | Daemon de injecao: instancia unica, auto-start, monitora/reinicia engine de injecao |
+| `auto_inject.py` | Engine de injecao: localiza `UserCenterPluginModel`, escreve `CurrentDeviceSN/Model` |
+| `redeem_loop.ps1` | Worker de automacao UI: clica Redeem, preenche CN, submete; apos sucesso captura clipboard, salva link, para |
+| `common_validate_probe.py` | Probe opcional: requisita `CommonValidate` direto, retorna Plus/Pro |
+| `watch_all_models.py` | Watcher multi-instancia opcional: mantem todas instancias quando App cria novo `UserCenterPluginModel` |
+| `KV_EXTRACT.md` / `kv_extract.example.json` | Documentacao e template do Probe opcional; `kv_extract.json` real nao vai pro repo |
 
-## 环境
+## Ambiente
 
-- Windows 10/11，MyASUS 4.0.82.0（其他版本的内存布局/控件 ID 可能变化）。
-- Python 3.11、Windows PowerShell。
-- 必须与 MyASUS 同一登录会话运行；不是 Windows 服务。
-- 控制台只绑定 `127.0.0.1`，不要暴露到局域网/公网。
+- Windows 10/11, MyASUS 4.0.82.0 (outras versoes podem ter layout de memoria/IDs de controle diferentes).
+- Python 3.11, Windows PowerShell.
+- Deve rodar na mesma sessao de login do MyASUS; nao e servico Windows.
+- Console so escuta `127.0.0.1`, nao exponha pra rede local/publica.
 
-## 安装
+## Instalacao
 
 ```powershell
 python -m pip install -r requirements.txt
 
-# 可选：安装开机自启并启动注入守护器
+# Opcional: instalar auto-start e iniciar daemon de injecao
 python myasus_daemon.py install
 
-# 启动控制台
+# Iniciar console
 python myasus_dashboard.py --port 8765
 ```
 
-打开 `http://127.0.0.1:8765`。
+Abra `http://127.0.0.1:8765`.
 
-## Probe 配置（可选）
+## Configuracao Probe (opcional)
 
-`common_validate_probe.py` / `member_token_probe.py` 需要 `kv_extract.json`。仓库只提供脱敏模板 `kv_extract.example.json` 和说明 `KV_EXTRACT.md`；真实值必须从你自己本机的 MyASUS 客户端提取，不能提交。
+`common_validate_probe.py` / `member_token_probe.py` precisam de `kv_extract.json`. O repo so fornece template sanitizado `kv_extract.example.json` e documentacao `KV_EXTRACT.md`; valores reais devem ser extraidos do seu proprio cliente MyASUS local, nao podem ser commitados.
 
-没有 `kv_extract.json` 时，`/api/probe` 会失败，但切号、UI worker、链接抓取不受影响。
+Sem `kv_extract.json`, `/api/probe` falha, mas troca de conta, UI worker e captura de link continuam funcionando.
 
-## 工作流
+## Fluxo de trabalho
 
-1. **Probe（可选）**：输入 `SN + 型号`，点“查询券类型”。
-   - `Gemini_AI_Pro` → Pro；
-   - `Google_AI_Plus` → Plus；
-   - `RedeemState=1` 可兑换；`2` 已兑换/已领取；`4` 异常/中断（可重试）；其他值按锁定/异常处理。
-2. **切换目标**：输入 `SN + 型号 + CN`，点“切换目标”。
-3. **确认券页**：MyASUS 会员中心 → Member exclusive coupons，确认显示目标券。
-4. **开始兑换**：设置间隔、次数（0=无限）、提交前停留，点“开始兑换”。
-5. **等待成功**：worker 检测到 `Redemption successful` 会自动停止，并：
-   - 在 `redeem_loop.log` 写 `ACTIVATION_LINK=...`；
-   - 保存 `activation_link_<SN>.txt`；
-   - 页面“最近激活链接”显示并可复制。
-6. **不要自动激活**：链接只做捕获；Google 登录、绑卡、Subscribe 由用户手动完成。
+1. **Probe (opcional)**: Digite `SN + modelo`, clique "Consultar tipo de cupom".
+   - `Gemini_AI_Pro` → Pro;
+   - `Google_AI_Plus` → Plus;
+   - `RedeemState=1` resgatavel; `2` ja resgatado; `4` erro/interrompido (pode retry); outros valores = bloqueado/erro.
+2. **Trocar alvo**: Digite `SN + modelo + CN`, clique "Trocar alvo".
+3. **Confirmar pagina de cupom**: MyASUS Member Center → Member exclusive coupons, confirme que mostra o cupom alvo.
+4. **Iniciar resgate**: Configure intervalo, tentativas (0=infinito), delay antes de submit, clique "Iniciar resgate".
+5. **Aguardar sucesso**: worker detecta `Redemption successful` e para automaticamente, e:
+   - Escreve `ACTIVATION_LINK=...` em `redeem_loop.log`;
+   - Salva `activation_link_<SN>.txt`;
+   - Pagina "Links de ativacao recentes" mostra e permite copiar.
+6. **Nao ativar automaticamente**: link so e capturado; login Google, cartao, Subscribe ficam por conta do usuario.
 
 ## API
 
-| 方法 | 路径 | 说明 |
+| Metodo | Caminho | Descricao |
 |---|---|---|
-| GET | `/api/status` | 守护器/引擎/App/worker/配置/统计/最近链接 |
-| GET | `/api/logs?name=redeem&tail=100` | 日志（`redeem` / `daemon` / `dashboard`） |
-| POST | `/api/probe` | `{sn, model}` → 券类型 + `redeem_state` |
-| POST | `/api/switch` | `{sn, model, cn}` → 切注入目标 |
-| POST | `/api/redeem/start` | `{interval, attempts, submitDelay}` → 启动 worker |
-| POST | `/api/redeem/stop` | 暂停 worker |
-| POST | `/api/daemon/start` / `/api/daemon/stop` | 启停守护器 |
-| POST | `/api/logs/clear` | 清空 `redeem_loop.log` |
+| GET | `/api/status` | Daemon/engine/App/worker/config/stats/links recentes |
+| GET | `/api/logs?name=redeem&tail=100` | Logs (`redeem` / `daemon` / `dashboard`) |
+| POST | `/api/probe` | `{sn, model}` → tipo cupom + `redeem_state` |
+| POST | `/api/switch` | `{sn, model, cn}` → troca alvo de injecao |
+| POST | `/api/redeem/start` | `{interval, attempts, submitDelay}` → inicia worker |
+| POST | `/api/redeem/stop` | Pausa worker |
+| POST | `/api/daemon/start` / `/api/daemon/stop` | Inicia/para daemon |
+| POST | `/api/logs/clear` | Limpa `redeem_loop.log` |
 
-## 不包含的内容
+## O que nao esta incluido
 
-- `kv_extract.json`：ASUS App 的 KVBox/RSA/ApiSecret，用于 Probe；**不包含在本仓库**。格式见 `kv_extract.example.json`，说明见 `KV_EXTRACT.md`；没有它时 `/api/probe` 会失败，控制台其余功能不受影响。
-- `daemon_config.json`、日志、`activation_link_*.txt`、`appsettings*`、`member_token*`、个人设备表/SN/CN/链接。
+- `kv_extract.json`: KVBox/RSA/ApiSecret do App ASUS, usado pelo Probe; **nao incluido neste repo**. Formato em `kv_extract.example.json`, docs em `KV_EXTRACT.md`; sem ele `/api/probe` falha, resto do console funciona.
+- `daemon_config.json`, logs, `activation_link_*.txt`, `appsettings*`, `member_token*`, tabelas de dispositivos pessoais/SN/CN/links.
 
-## 已知限制
+## Limitacoes conhecidas
 
-- MyASUS 可能在进入 User Center 时新建 `UserCenterPluginModel`（`CurrentDeviceSN` 为空）；注入引擎只盯一个实例时券页可能显示 “no events”。可运行 `watch_all_models.py` 或重启引擎后重新扫描。
-- UI 自动化依赖控件名称/AutomationId；MyASUS 更新后可能失效。
-- `Member/Token` 可能按账号/接口限流（429）；不要无间隔硬刷，必要时暂停后重试。
-- Probe 依赖 ASUS App 内部接口/密钥，可能随版本失效。
+- MyASUS pode criar novo `UserCenterPluginModel` ao entrar no User Center (`CurrentDeviceSN` vazio); engine de injecao so monitora uma instancia, pagina de cupom pode mostrar "no events". Rode `watch_all_models.py` ou reinicie engine e rescanneie.
+- Automacao UI depende de nomes de controles/AutomationId; pode quebrar apos update do MyASUS.
+- `Member/Token` pode ter rate limit por conta/endpoint (429); nao spam sem intervalo, pause e retry se necessario.
+- Probe depende de interfaces/chaves internas do App ASUS, pode quebrar com versoes diferentes.
 
-## 友链
+## Links
 
-- [LINUX DO](https://linux.do/)：开放的开发者社区，本项目在此发布与交流。
+- [LINUX DO](https://linux.do/): comunidade aberta de desenvolvedores, projeto publicado e discutido aqui.
