@@ -91,10 +91,6 @@ python myasus_dashboard.py --port 8765
 - `Member/Token` 可能按账号/接口限流（429）；不要无间隔硬刷，必要时暂停后重试。
 - Probe 依赖 ASUS App 内部接口/密钥，可能随版本失效。
 
-## 许可
-
-本仓库未附带许可证。发布前请选择适合的许可证（如 MIT/Apache-2.0），并理解许可证不能覆盖第三方服务条款或法律限制。
-
 ## 友链
 
 - [LINUX DO](https://linux.do/)：开放的开发者社区，本项目在此发布与交流。
